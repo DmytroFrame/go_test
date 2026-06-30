@@ -11,6 +11,7 @@ import (
 )
 
 var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+var serverStartTime = time.Now()
 
 type Server struct {
 	dataStore *DataStore
@@ -45,29 +46,36 @@ func requestLogger(next http.Handler) http.Handler {
 	})
 }
 
+func validateMethod(allowedMethod string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != allowedMethod {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (lrw *loggingResponseWriter) WriteHeader(code int) {
 	lrw.statusCode = code
 	lrw.ResponseWriter.WriteHeader(code)
 }
 
 func (s *Server) setupRoutes() {
-	http.HandleFunc("/health", s.handleHealth)
+	http.HandleFunc("/health", validateMethod(http.MethodGet, s.handleHealth))
+	http.HandleFunc("/api/users/", validateMethod(http.MethodGet, s.handleUserByID))
 	http.HandleFunc("/api/users", s.handleUsers)
-	http.HandleFunc("/api/users/", s.handleUserByID)
 	http.HandleFunc("/api/tasks", s.handleTasks)
 	http.HandleFunc("/api/tasks/", s.handleTaskByID)
-	http.HandleFunc("/api/stats", s.handleStats)
+	http.HandleFunc("/api/stats", validateMethod(http.MethodGet, s.handleStats))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
 	response := HealthResponse{
-		Status:  "ok",
-		Message: "Go backend is running",
+		Status:     "ok",
+		Timestamp:  time.Now(),
+		CacheValid: !s.dataStore.IsCacheExpired(),
+		Uptime:     time.Since(serverStartTime).String(),
 	}
 
 	w.Header().Set("Content-Type", "application/json")

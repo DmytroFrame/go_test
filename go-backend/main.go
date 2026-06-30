@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"time"
 )
 
 const (
@@ -45,8 +46,10 @@ type StatsResponse struct {
 }
 
 type HealthResponse struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
+	Status     string    `json:"status"`
+	Timestamp  time.Time `json:"timestamp"`
+	CacheValid bool      `json:"cache_valid"`
+	Uptime     string    `json:"uptime"`
 }
 
 func main() {
